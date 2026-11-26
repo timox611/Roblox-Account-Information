@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roblox OSINT • Modern Panel</title>
+    <style>
+        :root {
+            --bg: #0f0f13;
+            --panel: #181820;
+            --panel-hover: #20202a;
+            --accent: #00b4d8;
+            --accent-hover: #0096c7;
+            --text: #f8f9fa;
+            --text-dim: #8b8d98;
+            --border: #2a2a35;
+            --success: #06d6a0;
+            --danger: #ef476f;
+            --plus: #ffd166;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 950px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Поиск */
+        .search-container {
+            background: var(--panel);
+            padding: 12px;
+            border-radius: 12px;
+            display: flex;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border: 1px solid var(--border);
+        }
+
+        input {
+            flex: 1;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+            transition: 0.2s;
+        }
+
+        input:focus { border-color: var(--accent); }
+
+        button.btn-search {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            padding: 0 25px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button.btn-search:hover { background: var(--accent-hover); }
+        button.btn-search:disabled { background: var(--text-dim); cursor: not-allowed; }
+
+        /* Сетка профиля */
+        .profile-grid {
+            display: none;
+            grid-template-columns: 320px 1fr;
+            gap: 15px;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Левая колонка */
+        .card {
+            background: var(--panel);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .avatars {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .avatars img {
+            width: 50%;
+            aspect-ratio: 1;
+            border-radius: 8px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            object-fit: cover;
+        }
+
+        .user-names { text-align: center; margin-bottom: 15px; }
+        .user-names h2 { font-size: 20px; font-weight: 700; color: var(--text); }
+        .user-names p { font-size: 13px; color: var(--text-dim); }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            background: var(--bg);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .stats-row div { display: flex; flex-direction: column; }
+        .stats-row span.num { font-weight: 700; font-size: 14px; color: var(--text); }
+        .stats-row span.label { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+        .info-list p {
+            font-size: 13px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .info-list p span:first-child { color: var(--text-dim); }
+        .info-list p span:last-child { font-weight: 600; }
+
+        .badge-plus { color: var(--plus); font-weight: bold; }
+
+        .status-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: var(--bg);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+        .dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+        .dot.game { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+        .btn-profile {
+            display: block;
+            text-align: center;
+            background: transparent;
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            text-decoration: none;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+        .btn-profile:hover { background: var(--accent); color: #fff; }
+
+        /* Правая колонка (Вкладки) */
+        .tabs-container {
+            background: var(--panel);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .tabs-header {
+            display: flex;
+            background: #121218;
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            padding: 12px 18px;
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            white-space: nowrap;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab-btn:hover { color: var(--text); background: var(--panel-hover); }
+        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: var(--panel); }
+
+        .tab-content {
+            padding: 15px;
+            height: 420px;
+            overflow-y: auto;
+            font-size: 13px;
+        }
+
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+
+        /* Элементы списка */
+        .list-item {
+            padding: 10px;
+            background: var(--bg);
+            border-radius: 6px;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid transparent;
+            transition: 0.2s;
+        }
+        .list-item:hover { border-color: var(--border); background: var(--panel-hover); }
+        
+        .list-title { font-weight: 600; color: var(--text); }
+        .list-desc { color: var(--text-dim); font-size: 11px; margin-top: 2px; }
+        .list-right { color: var(--accent); font-weight: 600; font-size: 12px; }
+
+        .desc-box {
+            background: var(--bg);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #ccc;
+            border-left: 3px solid var(--accent);
+        }
+
+        .error { color: var(--danger); text-align: center; display: none; padding: 10px; font-weight: 600;}
+
+        /* Скроллбары */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+        @media (max-width: 768px) {
+            .profile-grid { grid-template-columns: 1fr; }
+            .tab-content { height: auto; max-height: 400px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <div class="search-container">
+        <input type="text" id="username" placeholder="Введите никнейм (например, Roblox)" onkeypress="if(event.key==='Enter') search()">
+        <button class="btn-search" id="btnSearch" onclick="search()">Анализ</button>
+    </div>
+
+    <div id="errorMsg" class="error"></div>
+
+    <div class="profile-grid" id="profileGrid">
+        <!-- ЛЕВАЯ КОЛОНКА -->
+        <div class="card">
+            <div class="avatars">
+                <img id="imgHead" src="" alt="Head">
+                <img id="imgFull" src="" alt="Body">
+            </div>
+            
+            <div class="user-names">
+                <h2 id="resDisplayName">...</h2>
+                <p id="resUsername">@...</p>
+            </div>
+
+            <div class="stats-row">
+                <div><span class="num" id="statFriends">0</span><span class="label">Друзья</span></div>
+                <div><span class="num" id="statFollowers">0</span><span class="label">Подписчики</span></div>
+                <div><span class="num" id="statFollowing">0</span><span class="label">Подписки</span></div>
+            </div>
+
+            <div class="status-box">
+                <div class="dot" id="statusDot"></div>
+                <span id="statusText">Загрузка...</span>
+            </div>
+
+            <div class="info-list">
+                <p><span>ID:</span> <span id="resId">-</span></p>
+                <p><span>Создан:</span> <span id="resCreated">-</span></p>
+                <p><span>Возраст:</span> <span id="resAge">-</span></p>
+                <p><span>Подписка:</span> <span id="resPlus" class="badge-plus">-</span></p>
+                <p><span>Бан:</span> <span id="resBanned">-</span></p>
+            </div>
+
+            <a href="#" target="_blank" id="profileLink" class="btn-profile">Открыть профиль</a>
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА -->
+        <div class="tabs-container">
+            <div class="tabs-header">
+                <button class="tab-btn active" onclick="switchTab(event, 'tabOverview')">Обзор</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tabGroups')">Группы</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tabGames')">Игры</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tabBadges')">Значки</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tabHistory')">История ников</button>
+            </div>
+
+            <div class="tab-content">
+                <!-- Обзор -->
+                <div id="tabOverview" class="tab-pane active">
+                    <h3 style="margin-bottom: 10px; font-size: 14px; color: var(--text-dim);">О себе</h3>
+                    <div class="desc-box" id="userDesc">Загрузка...</div>
+                </div>
+
+                <!-- Группы -->
+                <div id="tabGroups" class="tab-pane">
+                    <div id="listGroups">Загрузка...</div>
+                </div>
+
+                <!-- Игры -->
+                <div id="tabGames" class="tab-pane">
+                    <div id="listGames">Загрузка...</div>
+                </div>
+
+                <!-- Значки -->
+                <div id="tabBadges" class="tab-pane">
+                    <div id="listBadges">Загрузка...</div>
+                </div>
+
+                <!-- История ников -->
+                <div id="tabHistory" class="tab-pane">
+                    <div id="listHistory">Загрузка...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function switchTab(evt, tabName) {
+        document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabName).classList.add('active');
+        evt.currentTarget.classList.add('active');
+    }
+
+    async function fetchAPI(url, options = {}) {
+        const res = await fetch(url, options);
+        if (!res.ok) throw new Error("API Error");
+        return await res.json();
+    }
+
+    async function search() {
+        const username = document.getElementById('username').value.trim();
+        if (!username) return;
+
+        const btn = document.getElementById('btnSearch');
+        const err = document.getElementById('errorMsg');
+        const grid = document.getElementById('profileGrid');
+
+        btn.disabled = true;
+        btn.innerText = "Поиск...";
+        err.style.display = 'none';
+        grid.style.display = 'none';
+
+        try {
+            // 1. ID
+            const searchData = await fetchAPI('https://users.roblox.com/v1/usernames/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ usernames: [username], excludeBannedUsers: false })
+            });
+
+            if (!searchData.data || searchData.data.length === 0) throw new Error("Игрок не найден!");
+            const userId = searchData.data[0].id;
+
+            // 2. Базовая инфа
+            const info = await fetchAPI(`https://users.roblox.com/v1/users/${userId}`);
+            
+            document.getElementById('resDisplayName').innerText = info.displayName;
+            document.getElementById('resUsername').innerText = "@" + info.name;
+            document.getElementById('resId').innerText = userId;
+            document.getElementById('profileLink').href = `https://www.roblox.com/users/${userId}/profile`;
+            
+            // Дата и возраст
+            const createdDate = new Date(info.created);
+            document.getElementById('resCreated').innerText = createdDate.toLocaleDateString('ru-RU');
+            const ageDays = Math.floor((Date.now() - createdDate.getTime()) / (1000 * 3600 * 24));
+            document.getElementById('resAge').innerText = ageDays + " дней";
+            
+            // Plus (Бывший Premium) и Бан
+            document.getElementById('resPlus').innerText = info.isPremium ? "Roblox Plus" : "Нет";
+            document.getElementById('resPlus').style.color = info.isPremium ? "var(--plus)" : "var(--text-dim)";
+            document.getElementById('resBanned').innerText = info.isBanned ? "Забанен" : "Нет";
+            document.getElementById('resBanned').style.color = info.isBanned ? "var(--danger)" : "var(--text-dim)";
+            
+            // Описание
+            document.getElementById('userDesc').innerText = info.description || "Описание отсутствует.";
+
+            // 3. Аватарки
+            const head = await fetchAPI(`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${userId}&size=150x150&format=Png`);
+            const full = await fetchAPI(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${userId}&size=150x150&format=Png`);
+            if (head.data[0].imageUrl) document.getElementById('imgHead').src = head.data[0].imageUrl;
+            if (full.data[0].imageUrl) document.getElementById('imgFull').src = full.data[0].imageUrl;
+
+            grid.style.display = 'grid';
+
+            // 4. Параллельная загрузка статистики и вкладок
+            loadPresence(userId);
+            loadCounts(userId);
+            loadGroups(userId);
+            loadGames(userId);
+            loadBadges(userId);
+            loadHistory(userId);
+
+        } catch (e) {
+            err.innerText = e.message;
+            err.style.display = 'block';
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "Анализ";
+        }
+    }
+
+    async function loadPresence(id) {
+        const dot = document.getElementById('statusDot');
+        const text = document.getElementById('statusText');
+        try {
+            const data = await fetchAPI('https://presence.roblox.com/v1/presence/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userIds: [parseInt(id)] })
+            });
+            
+            const p = data.userPresences[0];
+            dot.className = 'dot';
+            
+            if (p.userPresenceType === 1) {
+                dot.classList.add('online');
+                text.innerText = "В сети (Сайт)";
+            } else if (p.userPresenceType === 2) {
+                dot.classList.add('game');
+                text.innerText = `Играет: ${p.lastLocation || 'Игра'}`;
+            } else if (p.userPresenceType === 3) {
+                text.innerText = "В Roblox Studio";
+            } else {
+                text.innerText = "Оффлайн";
+            }
+        } catch(e) { text.innerText = "Оффлайн"; }
+    }
+
+    async function loadCounts(id) {
+        try {
+            const fRes = await fetchAPI(`https://friends.roblox.com/v1/users/${id}/friends/count`);
+            const folRes = await fetchAPI(`https://friends.roblox.com/v1/users/${id}/followers/count`);
+            const fingRes = await fetchAPI(`https://friends.roblox.com/v1/users/${id}/followings/count`);
+            
+            document.getElementById('statFriends').innerText = fRes.count;
+            document.getElementById('statFollowers').innerText = folRes.count;
+            document.getElementById('statFollowing').innerText = fingRes.count;
+        } catch(e) {}
+    }
+
+    async function loadGroups(id) {
+        const box = document.getElementById('listGroups');
+        try {
+            const data = await fetchAPI(`https://groups.roblox.com/v1/users/${id}/groups/roles`);
+            if (!data.data || data.data.length === 0) return box.innerHTML = '<p style="color:gray; padding:10px;">Нет групп или скрыто.</p>';
+            
+            box.innerHTML = '';
+            data.data.forEach(g => {
+                box.innerHTML += `
+                <div class="list-item">
+                    <div>
+                        <div class="list-title">${g.group.name}</div>
+                        <div class="list-desc">Роль: ${g.role.name}</div>
+                    </div>
+                    <div class="list-right">ID: ${g.group.id}</div>
+                </div>`;
+            });
+        } catch { box.innerHTML = '<p style="color:gray; padding:10px;">Скрыто.</p>'; }
+    }
+
+    async function loadGames(id) {
+        const box = document.getElementById('listGames');
+        try {
+            const data = await fetchAPI(`https://games.roblox.com/v2/users/${id}/games?accessFilter=Public&limit=50`);
+            if (!data.data || data.data.length === 0) return box.innerHTML = '<p style="color:gray; padding:10px;">Нет созданных игр.</p>';
+            
+            box.innerHTML = '';
+            data.data.forEach(g => {
+                box.innerHTML += `
+                <div class="list-item">
+                    <div class="list-title">${g.name}</div>
+                    <div class="list-right">${g.placeVisits ? g.placeVisits.toLocaleString() : 0} визитов</div>
+                </div>`;
+            });
+        } catch { box.innerHTML = '<p style="color:gray; padding:10px;">Скрыто.</p>'; }
+    }
+
+    async function loadBadges(id) {
+        const box = document.getElementById('listBadges');
+        try {
+            const data = await fetchAPI(`https://badges.roblox.com/v1/users/${id}/badges?limit=50&sortOrder=Desc`);
+            if (!data.data || data.data.length === 0) return box.innerHTML = '<p style="color:gray; padding:10px;">Нет значков.</p>';
+            
+            box.innerHTML = '';
+            data.data.forEach(b => {
+                box.innerHTML += `
+                <div class="list-item">
+                    <div class="list-title">${b.name}</div>
+                </div>`;
+            });
+        } catch { box.innerHTML = '<p style="color:gray; padding:10px;">Скрыто.</p>'; }
+    }
+
+    async function loadHistory(id) {
+        const box = document.getElementById('listHistory');
+        try {
+            const data = await fetchAPI(`https://users.roblox.com/v1/users/${id}/username-history?limit=20`);
+            if (!data.data || data.data.length === 0) return box.innerHTML = '<p style="color:gray; padding:10px;">История ников пуста.</p>';
+            
+            box.innerHTML = '';
+            data.data.forEach(h => {
+                box.innerHTML += `
+                <div class="list-item">
+                    <div class="list-title" style="color:var(--accent);">@${h.name}</div>
+                </div>`;
+            });
+        } catch { box.innerHTML = '<p style="color:gray; padding:10px;">Скрыто.</p>'; }
+    }
+</script>
+</body>
+</html>
